@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XML converter VRHM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#12334f;
+    --navy-tint:#eef2f5;
+    --rule:#d9dee2;
+    --ink:#1c1c1c;
+    --muted:#5a6672;
+    --white:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:#f2f4f6;
+    color:var(--ink);
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    min-height:100vh;
+  }
+  .shell{
+    max-width:900px;
+    margin:0 auto;
+    padding:32px 24px 60px;
+  }
+
+  /* --- App header (not part of the PDF) --- */
+  .app-header{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    margin-bottom:24px;
+  }
+  .app-header .titles h1{
+    margin:0;
+    font-size:20px;
+    color:var(--navy);
+    font-weight:700;
+  }
+  .app-header .titles .tagline{
+    font-size:12px;
+    color:var(--muted);
+    letter-spacing:0.03em;
+  }
+  .app-header .version-badge{
+    margin-left:auto;
+    font-size:11px;
+    font-weight:600;
+    color:var(--navy);
+    background:var(--navy-tint);
+    border:1px solid var(--rule);
+    border-radius:12px;
+    padding:3px 10px;
+    white-space:nowrap;
+    text-align:center;
+  }
+  .app-header .version-date{
+    margin-left:auto;
+    margin-top:4px;
+    font-size:10.5px;
+    color:var(--muted);
+    text-align:center;
+    white-space:nowrap;
+  }
+  .app-header .version-wrap{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    margin-left:auto;
+  }
+
+  .update-banner{
+    display:none;
+    align-items:center;
+    gap:14px;
+    background:#fff;
+    border:1px solid var(--navy);
+    border-left:5px solid var(--navy);
+    border-radius:4px;
+    padding:12px 16px;
+    margin-bottom:20px;
+    font-size:13px;
+    line-height:1.5;
+  }
+  .update-banner.show{display:flex;}
+  .update-banner .update-text{flex:1;}
+  .update-banner .update-text strong{color:var(--navy);}
+  .update-banner a.update-link{
+    font-size:12.5px;
+    font-weight:600;
+    color:#fff;
+    background:var(--navy);
+    text-decoration:none;
+    padding:8px 14px;
+    border-radius:3px;
+    white-space:nowrap;
+  }
+  .update-banner a.update-link:hover{opacity:0.9;}
+  .update-banner .update-close{
+    background:none;
+    border:none;
+    font-size:20px;
+    line-height:1;
+    color:var(--muted);
+    cursor:pointer;
+  }
+
+  .instructions{
+    padding:18px 20px;
+    margin-bottom:20px;
+    font-size:13px;
+    line-height:1.6;
+    color:var(--ink);
+  }
+  .instructions h2{
+    margin:0 0 8px;
+    font-size:14px;
+    color:var(--navy);
+  }
+  .instructions p{margin:0 0 10px;}
+  .instructions ol{
+    margin:0 0 10px;
+    padding-left:20px;
+  }
+  .instructions li{margin-bottom:4px;}
+  .instructions .local-note{
+    background:var(--navy-tint);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:10px 14px;
+    font-size:12.5px;
+    color:var(--navy);
+  }
+  .instructions .local-note strong{color:var(--navy);}
+
+  .panel{
+    background:var(--white);
+    border:1px solid var(--rule);
+    border-radius:4px;
+  }
+  .controls{
+    padding:20px;
+    margin-bottom:20px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  .file-btn{
+    font-size:13px;
+    font-weight:600;
+    background:var(--navy);
+    color:#fff;
+    border:none;
+    border-radius:3px;
+    padding:10px 16px;
+    cursor:pointer;
+  }
+  .file-btn:hover{opacity:0.9;}
+  .file-name{
+    font-size:13px;
+    color:var(--muted);
+    flex:1;
+    min-width:140px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  #downloadBtn{
+    font-size:13px;
+    font-weight:600;
+    background:#fff;
+    color:var(--navy);
+    border:1.5px solid var(--navy);
+    border-radius:3px;
+    padding:10px 16px;
+    cursor:pointer;
+  }
+  #downloadBtn:disabled{opacity:0.35;cursor:not-allowed;}
+  #downloadBtn:not(:disabled):hover{background:var(--navy-tint);}
+  input[type=file]{display:none;}
+
+  .changelog-wrap{
+    position:relative;
+  }
+  #changelogBtn{
+    font-size:12.5px;
+    font-weight:600;
+    background:#fff;
+    color:var(--muted);
+    border:1px solid var(--rule);
+    border-radius:3px;
+    padding:9px 14px;
+    cursor:pointer;
+  }
+  #changelogBtn:hover{background:var(--navy-tint);color:var(--navy);}
+  .changelog-panel{
+    display:none;
+    position:absolute;
+    top:calc(100% + 6px);
+    right:0;
+    width:420px;
+    max-width:min(420px, 90vw);
+    background:#fff;
+    border:1px solid var(--rule);
+    border-radius:4px;
+    box-shadow:0 4px 14px rgba(0,0,0,0.12);
+    padding:16px 18px;
+    z-index:10;
+  }
+  .changelog-panel.open{display:block;}
+  .changelog-panel h3{
+    margin:0 0 2px;
+    font-size:13px;
+    font-weight:700;
+    color:var(--navy);
+  }
+  .changelog-panel .changelog-sub{
+    margin:0 0 12px;
+    font-size:11.5px;
+    color:var(--muted);
+  }
+  .changelog-panel ul{
+    list-style:none;
+    margin:0;
+    padding:0;
+    max-height:320px;
+    overflow-y:auto;
+  }
+  .changelog-panel li{
+    padding:10px 0;
+    border-top:1px solid var(--rule);
+  }
+  .changelog-panel li:first-child{
+    padding-top:0;
+    border-top:none;
+  }
+  .changelog-panel li .v{
+    display:block;
+    font-size:12px;
+    font-weight:700;
+    color:var(--navy);
+    margin-bottom:3px;
+  }
+  .changelog-panel li .note{
+    display:block;
+    font-size:12.5px;
+    line-height:1.55;
+    color:var(--ink);
+  }
+
+  .empty-state{
+    padding:50px 24px;
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+  }
+  .error{
+    padding:16px 20px;
+    color:#7a2f1f;
+    background:#f8e8e2;
+    border:1px solid #e1b5a3;
+    border-radius:4px;
+    font-size:13px;
+    margin-bottom:20px;
+    display:none;
+  }
+
+  /* --- Document / PDF area --- */
+  #docWrap{padding:0;}
+  #printArea{
+    background:#fff;
+    padding:28px 32px 24px;
+    orphans:3;
+    widows:3;
+  }
+  .pdf-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border-bottom:3px solid var(--navy);
+    padding-bottom:14px;
+    margin-bottom:20px;
+    page-break-inside:avoid;
+    break-inside:avoid;
+  }
+  .pdf-header .doc-info{
+    text-align:left;
+  }
+  #docTitle{
+    font-size:19px;
+    font-weight:700;
+    color:var(--navy);
+    margin:0;
+  }
+  #docSubtitle{
+    font-size:14px;
+    font-weight:600;
+    color:var(--ink);
+    margin-top:2px;
+  }
+  #docMeta{
+    font-size:11px;
+    color:var(--muted);
+    margin-top:2px;
+  }
+
+  /* Flat list rows - no indentation, no side borders, no "stripes" */
+  .section-heading{
+    font-size:14px;
+    font-weight:700;
+    color:var(--navy);
+    margin:20px 0 6px;
+    padding-top:10px;
+    border-top:1px solid var(--rule);
+    page-break-inside:avoid;
+    break-inside:avoid;
+    page-break-after:avoid;
+  }
+  .section-heading:first-child{
+    margin-top:0;
+    padding-top:0;
+    border-top:none;
+  }
+  .field-row{
+    display:flex;
+    gap:10px;
+    padding:5px 0;
+    font-size:13.5px;
+    line-height:1.5;
+    page-break-inside:avoid;
+    break-inside:avoid;
+  }
+  .field-label{
+    color:var(--muted);
+    min-width:220px;
+    flex-shrink:0;
+  }
+  .field-value{
+    color:var(--ink);
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+
+  .page-footer-note{
+    max-width:900px;
+    margin:24px auto 0;
+    font-size:11px;
+    color:var(--muted);
+    text-align:center;
+    line-height:1.6;
+  }
+  .page-footer-note a{color:var(--navy);}
+
+  @media print{
+    body{background:#fff;}
+    .app-header, .controls, .page-footer-note, .changelog-panel, .update-banner{display:none;}
+  }
+</style>
+</head>
+<body>
+  <div class="shell">
+
+    <div class="app-header">
+      <div class="titles">
+        <h1>XML converter VRHM</h1>
+        <div class="tagline">Lokaal XML-bestand omzetten naar een leesbaar PDF-overzicht</div>
+      </div>
+      <div class="version-wrap">
+        <div class="version-badge" id="versionBadge"></div>
+        <div class="version-date" id="versionDate"></div>
+      </div>
+    </div>
+
+    <div class="update-banner" id="updateBanner" role="status">
+      <div class="update-text">
+        <strong id="updateTitle"></strong><br>
+        <span id="updateNoteText"></span>
+      </div>
+      <a class="update-link" id="updateLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none">Downloaden</a>
+      <button class="update-close" id="updateClose" type="button" aria-label="Melding sluiten">&times;</button>
+    </div>
+
+    <div class="panel instructions">
+      <h2>Werking van dit programma</h2>
+      <p>Dit programma zet een niet-publiceerbaar XML-bestand van een aanvraag of melding (bijvoorbeeld vanuit het Omgevingsloket) om naar een overzichtelijk, leesbaar document dat als PDF kan worden gedownload.</p>
+      <ol>
+        <li>Klik op <em>Kies XML-bestand</em> en selecteer het betreffende .xml-bestand.</li>
+        <li>Controleer het gegenereerde overzicht op het scherm.</li>
+        <li>Klik op <em>Download als PDF</em> om het overzicht als PDF-bestand op te slaan.</li>
+      </ol>
+      <div class="local-note">
+        <strong>Let op:</strong> dit programma werkt volledig lokaal, in de browser op uw eigen computer. Het geselecteerde XML-bestand en de gegevens daarin worden op geen enkele wijze verzonden naar internet of gedeeld met externe servers; alle verwerking blijft op het eigen apparaat. <span id="updateCheckNote"></span>
+      </div>
+    </div>
+
+    <div class="panel controls">
+      <button class="file-btn" id="pickBtn">Kies XML-bestand</button>
+      <input type="file" id="fileInput" accept=".xml,text/xml,application/xml">
+      <span class="file-name" id="fileName">Geen bestand gekozen</span>
+      <button id="downloadBtn" disabled>Download als PDF</button>
+      <div class="changelog-wrap">
+        <button id="changelogBtn" type="button">Changelog</button>
+        <div class="changelog-panel" id="changelogPanel">
+          <h3>Changelog</h3>
+          <p class="changelog-sub">Overzicht van de meest recente wijzigingen aan dit programma.</p>
+          <ul id="changelogList"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="error" id="errorBox"></div>
+
+    <div class="panel" id="resultPanel">
+      <div class="empty-state" id="emptyState">Kies een .xml-bestand om hier een leesbaar overzicht te zien.</div>
+      <div id="docWrap" style="display:none;">
+        <div id="printArea">
+          <div class="pdf-header">
+            <div class="doc-info">
+              <div id="docTitle"></div>
+              <div id="docSubtitle"></div>
+              <div id="docMeta"></div>
+            </div>
+          </div>
+          <div id="treeRoot"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-footer-note">
+      XML converter VRHM (<span id="pageVersionLabel"></span>) &middot; ontwikkeld door Arjen van den Brink
+      (<a href="mailto:arjen.vanden.brink@vrhm.nl">arjen.vanden.brink@vrhm.nl</a>). Voor vragen of problemen kunt u contact opnemen via bovenstaand e-mailadres.
+    </div>
+  </div>
+
+<script>
+  const fileInput = document.getElementById('fileInput');
+  const pickBtn = document.getElementById('pickBtn');
+  const fileName = document.getElementById('fileName');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const errorBox = document.getElementById('errorBox');
+  const emptyState = document.getElementById('emptyState');
+  const docWrap = document.getElementById('docWrap');
+  const docTitle = document.getElementById('docTitle');
+  const docSubtitle = document.getElementById('docSubtitle');
+  const docMeta = document.getElementById('docMeta');
+  const treeRoot = document.getElementById('treeRoot');
+
+  let currentBaseName = 'document';
+  let currentDoc = null;
+
+  // Versienummer: jaar.maand, gevolgd door een volgnummer voor tussentijdse aanpassingen.
+  // Ophogen bij iedere volgende wijziging aan dit programma, bijv. v2026.09.1 in september.
+  const APP_VERSION = 'v2026.08.13';
+  // Datum waarop deze versie is ontwikkeld (dag-maand-jaar). Bij elke nieuwe versie bijwerken.
+  const VERSION_DATE = '16-12-2026';
+  // Bestandsnaam van de gedownloade PDF.
+  const PDF_FILENAME = 'ingediende melding niet publiceerbaar.pdf';
+  document.getElementById('versionBadge').textContent = APP_VERSION;
+  document.getElementById('versionDate').textContent = 'Versiedatum ' + VERSION_DATE;
+  document.getElementById('pageVersionLabel').textContent = APP_VERSION;
+
+  // Changelog: één duidelijke, volledige omschrijving per versie. Bij elke nieuwe versie
+  // hieronder een nieuwe regel toevoegen; alleen de laatste 5 worden in het scherm getoond.
+  const CHANGELOG = [
+    { version: 'v2026.08.1', note: 'Eerste VRHM-versie: huisstijl, logo, overzichtelijke lijstweergave zonder inspringingen, weergave van ja/nee in plaats van true/false, en automatische herkenning van "Aanvraag via het Omgevingsloket".' },
+    { version: 'v2026.08.2', note: 'Technische en overbodige gegevens (kenmerken, coördinaten en geometrievelden zoals Polygon en Document ID) worden niet langer getoond. De titel van het overzicht toont voortaan de bestandsnaam. Versiebeheer geïntroduceerd.' },
+    { version: 'v2026.08.3', note: 'De titel van het overzicht toont nu "Aanvraag", met de bijbehorende activiteitnaam als subtitel.' },
+    { version: 'v2026.08.4', note: 'Koppen en gegevensregels breken niet meer af bij een nieuwe pagina in de PDF-export, zodat tekst altijd volledig leesbaar blijft.' },
+    { version: 'v2026.08.5', note: 'De wijzigingenknop is hernoemd naar "Changelog" en volledig herzien, zodat alle omschrijvingen goed leesbaar zijn. De changelog is alleen zichtbaar in het weboverzicht en wordt niet meegenomen in de PDF-export.' },
+    { version: 'v2026.08.6', note: 'De dubbele footer is opgeheven: de ontwikkelaars- en contactinformatie staat voortaan uitsluitend onderaan het weboverzicht en niet langer ook in de PDF-export.' },
+    { version: 'v2026.08.7', note: 'De mededeling dat het programma volledig lokaal werkt, stond zowel in de header als de footer en is nu alleen nog in de header te vinden. Onder het versienummer in de header is bovendien de ontwikkeldatum van de betreffende versie toegevoegd.' },
+    { version: 'v2026.08.8', note: 'Het label bij de versiedatum in de header is gewijzigd van "Ontwikkeld op" naar "Versiedatum".' },
+    { version: 'v2026.08.9', note: 'De ontwikkelaars- en contactinformatie staat weer in de PDF-export, zonder dat deze dubbel op het scherm verschijnt: op het scherm blijft alleen de footer onderaan de webpagina zichtbaar.' },
+    { version: 'v2026.08.10', note: 'De PDF-export is vernieuwd en werkt nu ook in Chrome en andere browsers. Tekst die halverwege over elkaar heen kon staan is opgelost. De voettekst staat nu onderaan iedere PDF-pagina, met paginanummer.' },
+    { version: 'v2026.08.11', note: 'Optionele updatemelding toegevoegd: bij het opstarten kan het programma via een versiebestand (versie.json) controleren of er een nieuwere versie beschikbaar is, zonder gegevens uit het XML-bestand te verzenden. De controle staat uit totdat een webadres is ingesteld.' },
+    { version: 'v2026.08.12', note: 'De updatemelding is ingeschakeld: bij het opstarten controleert het programma via GitHub of er een nieuwere versie beschikbaar is. Er wordt alleen het versienummer opgehaald; gegevens uit het XML-bestand worden niet verzonden.' },
+    { version: 'v2026.08.13', note: 'Het VRHM-logo is verwijderd, zowel uit het programma als uit de PDF. De PDF wordt voortaan opgeslagen onder de bestandsnaam "ingediende melding niet publiceerbaar".' }
+  ];
+
+  function renderChangelog(){
+    const list = document.getElementById('changelogList');
+    list.innerHTML = '';
+    CHANGELOG.slice(-5).reverse().forEach(entry => {
+      const li = document.createElement('li');
+      const v = document.createElement('span');
+      v.className = 'v';
+      v.textContent = entry.version;
+      const note = document.createElement('span');
+      note.className = 'note';
+      note.textContent = entry.note;
+      li.appendChild(v);
+      li.appendChild(note);
+      list.appendChild(li);
+    });
+  }
+  renderChangelog();
+
+  const changelogBtn = document.getElementById('changelogBtn');
+  const changelogPanel = document.getElementById('changelogPanel');
+  changelogBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    changelogPanel.classList.toggle('open');
+  });
+  document.addEventListener('click', (e) => {
+    if (!changelogPanel.contains(e.target) && e.target !== changelogBtn){
+      changelogPanel.classList.remove('open');
+    }
+  });
+
+  // Woordenboek: technische tagnamen -> leesbare Nederlandse labels.
+  // Vul dit gerust aan met andere tags die in jullie XML-bestanden voorkomen.
+  const LABEL_OVERRIDES = {
+    'verzoek': 'Aanvraag via het Omgevingsloket'
+  };
+
+  // Tags die volledig (incl. eventuele inhoud/kinderen) uit de weergave worden gelaten.
+  // Herkenning is op basis van de (lokale, dus zonder namespace-prefix) tagnaam, kleine letters,
+  // spaties/underscores/koppeltekens genegeerd. Vul deze lijst aan indien nodig.
+  const SKIP_TAGS = [
+    'etrs',
+    'vlaklocatie',
+    'surfacemember',
+    'polygon',
+    'exterior',
+    'linearring',
+    'documentid'
+  ];
+
+  function isSkippedTag(rawName){
+    const localName = rawName.includes(':') ? rawName.split(':').pop() : rawName;
+    const normalized = localName.toLowerCase().replace(/[\s_-]+/g, '');
+    return SKIP_TAGS.some(keyword => normalized.includes(keyword));
+  }
+
+  // --- Updatemelding ---------------------------------------------------------------
+  // Vul hieronder het webadres van het versiebestand (versie.json) in om de updatemelding in
+  // te schakelen. Leeg laten = er wordt bij het opstarten niets gecontroleerd.
+  // Voorbeeld (GitHub): 'https://raw.githubusercontent.com/<gebruiker>/<repository>/main/versie.json'
+  const UPDATE_CHECK_URL = 'https://raw.githubusercontent.com/arjen-vanden-brink/xml-converter/refs/heads/main/versie.json';
+  // Standaard downloadadres (bijv. de map of repository met de nieuwste versie). Wordt gebruikt
+  // als versie.json zelf geen "link" bevat.
+  const UPDATE_DOWNLOAD_URL = 'https://github.com/arjen-vanden-brink/xml-converter';
+
+  function parseVersion(v){
+    const m = String(v || '').trim().match(/^v?(\d{4})\.(\d{1,2})\.(\d{1,3})$/i);
+    return m ? [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)] : null;
+  }
+
+  // Vergelijkt versies numeriek (v2026.08.10 is nieuwer dan v2026.08.9).
+  function isNewerVersion(remote, local){
+    const r = parseVersion(remote), l = parseVersion(local);
+    if (!r || !l) return false;
+    for (let i = 0; i < 3; i++){
+      if (r[i] > l[i]) return true;
+      if (r[i] < l[i]) return false;
+    }
+    return false;
+  }
+
+  function isHttpUrl(u){
+    return /^https?:\/\//i.test(String(u || ''));
+  }
+
+  function showUpdateBanner(info){
+    // Inhoud van het versiebestand wordt alleen als tekst getoond; een link alleen als http(s)-adres.
+    document.getElementById('updateTitle').textContent =
+      'Nieuwe versie beschikbaar: ' + String(info.version) + (info.date ? ' (' + String(info.date) + ')' : '');
+    document.getElementById('updateNoteText').textContent =
+      (info.note ? String(info.note) + ' ' : '') + 'U gebruikt nu ' + APP_VERSION + '.';
+    const link = isHttpUrl(info.link) ? info.link : UPDATE_DOWNLOAD_URL;
+    const a = document.getElementById('updateLink');
+    if (isHttpUrl(link)){
+      a.href = link;
+      a.style.display = '';
+    } else {
+      a.style.display = 'none';
+    }
+    document.getElementById('updateBanner').classList.add('show');
+  }
+
+  function checkForUpdate(){
+    if (!UPDATE_CHECK_URL || typeof fetch !== 'function') return;
+    const controller = (typeof AbortController === 'function') ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
+    const url = UPDATE_CHECK_URL + (UPDATE_CHECK_URL.includes('?') ? '&' : '?') + 't=' + Date.now();
+    fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined })
+      .then(r => r.ok ? r.json() : null)
+      .then(info => {
+        if (timer) clearTimeout(timer);
+        if (info && isNewerVersion(info.version, APP_VERSION)) showUpdateBanner(info);
+      })
+      .catch(() => { /* geen verbinding of geblokkeerd: geen melding, het programma werkt gewoon door */ });
+  }
+
+  document.getElementById('updateClose').addEventListener('click', () => {
+    document.getElementById('updateBanner').classList.remove('show');
+  });
+
+  if (UPDATE_CHECK_URL){
+    document.getElementById('updateCheckNote').textContent =
+      'Bij het opstarten controleert het programma uitsluitend of er een nieuwere versie beschikbaar is; daarbij wordt alleen het versienummer opgehaald en worden geen gegevens uit het XML-bestand verzonden.';
+    checkForUpdate();
+  }
+
+  pickBtn.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    fileName.textContent = file.name;
+    currentBaseName = file.name.replace(/\.xml$/i, '') || 'document';
+    const reader = new FileReader();
+    reader.onload = (evt) => renderXml(evt.target.result, file.name);
+    reader.onerror = () => showError('Het bestand kon niet worden gelezen. Probeer het opnieuw.');
+    reader.readAsText(file);
+  });
+
+  function showError(msg){
+    errorBox.textContent = msg;
+    errorBox.style.display = 'block';
+    docWrap.style.display = 'none';
+    emptyState.style.display = 'block';
+    downloadBtn.disabled = true;
+  }
+
+  // Melding bij een PDF-probleem: het overzicht blijft zichtbaar.
+  function showPdfError(msg){
+    errorBox.textContent = msg;
+    errorBox.style.display = 'block';
+  }
+
+  function clearError(){
+    errorBox.style.display = 'none';
+    errorBox.textContent = '';
+  }
+
+  // Maakt van een tagnaam een leesbaar label: strip namespace-prefix,
+  // splits camelCase/snake_case/kebab-case, past het woordenboek toe.
+  function prettifyTagName(rawName){
+    const localName = rawName.includes(':') ? rawName.split(':').pop() : rawName;
+    const lower = localName.toLowerCase();
+
+    for (const key in LABEL_OVERRIDES){
+      if (lower === key || lower.includes(key)){
+        return LABEL_OVERRIDES[key];
+      }
+    }
+
+    let spaced = localName
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/[_-]+/g, ' ')
+      .trim();
+    spaced = spaced.charAt(0).toUpperCase() + spaced.slice(1);
+    return spaced;
+  }
+
+  // Vervangt true/false door Ja/Nee, laat andere waarden ongewijzigd.
+  function formatValue(text){
+    const trimmed = (text || '').trim();
+    const lower = trimmed.toLowerCase();
+    if (lower === 'true') return 'Ja';
+    if (lower === 'false') return 'Nee';
+    return trimmed;
+  }
+
+  // Herkent tekst die begint met "Imam:" (ongeacht spaties/hoofdletters).
+  // Geeft de tekst na de dubbele punt terug, of null als er geen match is.
+  function matchImamPrefix(text){
+    if (!text) return null;
+    const m = text.trim().match(/^imam\s*:\s*(.+)$/i);
+    return m ? m[1].trim() : null;
+  }
+
+  function normalizedLocalName(rawName){
+    const localName = rawName.includes(':') ? rawName.split(':').pop() : rawName;
+    return localName.toLowerCase().replace(/[\s_-]+/g, '');
+  }
+
+  function elementsWithLocalNameIncluding(root, keyword){
+    return Array.from(root.getElementsByTagName('*')).filter(el => normalizedLocalName(el.nodeName).includes(keyword));
+  }
+
+  // Zoekt de activiteitnaam die hoort bij "Projectactiviteit" in de XML, zodat de titel
+  // van de output kan worden opgebouwd als "Aanvraag <activiteitnaam>".
+  function findActivityName(root){
+    const containers = elementsWithLocalNameIncluding(root, 'projectactiviteit');
+    const searchScopes = containers.length ? containers : [root];
+
+    for (const scope of searchScopes){
+      const candidates = Array.from(scope.getElementsByTagName('*')).filter(el => {
+        const n = normalizedLocalName(el.nodeName);
+        return n.includes('activiteitnaam') || (n.includes('activiteit') && n.includes('naam')) || n === 'naam';
+      });
+      for (const c of candidates){
+        if (c.children.length === 0){
+          const t = c.textContent.trim();
+          if (t) return t;
+        }
+      }
+    }
+
+    // Fallback: zoek in het hele document naar een tag die duidelijk "activiteitnaam" heet.
+    const fallback = elementsWithLocalNameIncluding(root, 'activiteitnaam');
+    for (const c of fallback){
+      if (c.children.length === 0){
+        const t = c.textContent.trim();
+        if (t) return t;
+      }
+    }
+    return null;
+  }
+
+  function attributesToText(el){
+    if (!el.attributes || !el.attributes.length) return '';
+    const parts = [];
+    for (const a of el.attributes){
+      parts.push(a.name + ': ' + formatValue(a.value));
+    }
+    return parts.join(', ');
+  }
+
+  // De XML wordt eerst omgezet naar een platte lijst met koppen en regels. Uit die lijst
+  // worden zowel het schermoverzicht als de PDF opgebouwd.
+  function addSectionHeading(items, label){
+    items.push({ type: 'heading', text: label });
+  }
+
+  function addFieldRow(items, label, value){
+    items.push({ type: 'row', label: label, value: value || '' });
+  }
+
+  function renderItemsToDom(items, container){
+    container.innerHTML = '';
+    items.forEach(item => {
+      if (item.type === 'heading'){
+        const h = document.createElement('div');
+        h.className = 'section-heading';
+        h.textContent = item.text;
+        container.appendChild(h);
+      } else {
+        const row = document.createElement('div');
+        row.className = 'field-row';
+        const l = document.createElement('div');
+        l.className = 'field-label';
+        l.textContent = item.label;
+        const v = document.createElement('div');
+        v.className = 'field-value';
+        v.textContent = item.value || '—';
+        row.appendChild(l);
+        row.appendChild(v);
+        container.appendChild(row);
+      }
+    });
+  }
+
+  // Loopt de XML-boom door en zet alles om in een platte, onder-elkaar-lijst:
+  // elementen met kinderen worden een sectiekop, bladeren worden "label: waarde".
+  function renderNode(el, items, siblingIndex, siblingCount){
+    if (isSkippedTag(el.nodeName)) return;
+
+    let label = prettifyTagName(el.nodeName);
+    if (siblingCount > 1){
+      label += ' ' + siblingIndex;
+    }
+
+    const childElements = Array.from(el.children).filter(c => !isSkippedTag(c.nodeName));
+    const directText = Array.from(el.childNodes)
+      .filter(n => n.nodeType === 3)
+      .map(n => n.textContent.trim())
+      .filter(t => t.length > 0)
+      .join(' ');
+
+    if (childElements.length === 0){
+      const imamHeading = matchImamPrefix(directText);
+      if (imamHeading){
+        addSectionHeading(items, imamHeading);
+        return;
+      }
+      const value = formatValue(directText);
+      addFieldRow(items, label, value);
+      return;
+    }
+
+    addSectionHeading(items, label);
+    const imamHeadingForParent = matchImamPrefix(directText);
+    if (imamHeadingForParent){
+      addSectionHeading(items, imamHeadingForParent);
+    } else if (directText){
+      addFieldRow(items, 'Waarde', formatValue(directText));
+    }
+
+    // Tel hoe vaak elke tagnaam voorkomt onder deze ouder, voor nummering bij herhaling.
+    const nameCounts = {};
+    childElements.forEach(c => {
+      nameCounts[c.nodeName] = (nameCounts[c.nodeName] || 0) + 1;
+    });
+    const nameSeen = {};
+    childElements.forEach(c => {
+      nameSeen[c.nodeName] = (nameSeen[c.nodeName] || 0) + 1;
+      renderNode(c, items, nameSeen[c.nodeName], nameCounts[c.nodeName]);
+    });
+  }
+
+  function renderXml(xmlString, fileLabel){
+    clearError();
+    let doc;
+    try{
+      const parser = new DOMParser();
+      doc = parser.parseFromString(xmlString, 'application/xml');
+      const parseError = doc.querySelector('parsererror');
+      if (parseError){
+        showError('Dit bestand kon niet worden gelezen als geldige XML. Controleer of het bestand correct is opgebouwd.');
+        return;
+      }
+    } catch(err){
+      showError('Dit bestand kon niet worden gelezen als geldige XML.');
+      return;
+    }
+
+    const root = doc.documentElement;
+    if (!root){
+      showError('Er is geen leesbare inhoud gevonden in dit XML-bestand.');
+      return;
+    }
+
+    const activityName = findActivityName(root);
+    if (activityName){
+      docTitle.textContent = 'Aanvraag';
+      docSubtitle.textContent = activityName;
+      docSubtitle.style.display = 'block';
+    } else {
+      docTitle.textContent = currentBaseName;
+      docSubtitle.textContent = '';
+      docSubtitle.style.display = 'none';
+    }
+    docMeta.textContent = fileLabel + ' · verwerkt op ' + new Date().toLocaleString('nl-NL');
+
+    const items = [];
+    renderNode(root, items, 1, 1);
+    renderItemsToDom(items, treeRoot);
+    currentDoc = {
+      title: docTitle.textContent,
+      subtitle: docSubtitle.textContent,
+      meta: docMeta.textContent,
+      items: items
+    };
+
+    emptyState.style.display = 'none';
+    docWrap.style.display = 'block';
+    downloadBtn.disabled = false;
+  }
+
+  // --- PDF-export ---------------------------------------------------------------
+  // De PDF wordt rechtstreeks met jsPDF opgebouwd uit de gegevenslijst (echte tekst, geen
+  // schermafbeelding). Dat werkt betrouwbaar in alle gangbare browsers (o.a. Chrome), kent geen
+  // beperking op de lengte van het document en voorkomt dat tekst bij een paginawissel over
+  // elkaar heen valt.
+
+  // Maakt tekst geschikt voor de standaard PDF-lettertypen (Latijns alfabet, Latin-1).
+  function pdfSafe(text){
+    let s = String(text == null ? '' : text).normalize('NFC').replace(/\s+/g, ' ').trim();
+    const map = {
+      '\u2018': "'", '\u2019': "'", '\u201A': ',', '\u201C': '"', '\u201D': '"', '\u201E': '"',
+      '\u2013': '-', '\u2014': '-', '\u2212': '-', '\u2026': '...', '\u2022': '-', '\u20AC': 'EUR',
+      '\u200B': ''
+    };
+    s = s.replace(/[\u2018\u2019\u201A\u201C\u201D\u201E\u2013\u2014\u2212\u2026\u2022\u20AC\u200B]/g, ch => map[ch]);
+    s = s.replace(/[^\u0000-\u00FF]/g, ch => {
+      const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return /^[\u0020-\u007E\u00A0-\u00FF]$/.test(base) ? base : '?';
+    });
+    return s.replace(/[\u0000-\u001F\u007F-\u009F]/g, '');
+  }
+
+  function buildPdf(){
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+    const PAGE_W = 210, PAGE_H = 297, M = 15, FOOTER_H = 16;
+    const CONTENT_W = PAGE_W - 2 * M;
+    const BOTTOM = PAGE_H - FOOTER_H;           // onderkant van het tekstgebied
+    const NAVY = [18, 51, 79], INK = [28, 28, 28], MUTED = [90, 102, 114], RULE = [217, 222, 226];
+    const LABEL_W = 55, GAP = 4;
+    const VALUE_X = M + LABEL_W + GAP;
+    const VALUE_W = CONTENT_W - LABEL_W - GAP;
+    const FS = 9.5, LH = 4.8;                   // lettergrootte (pt) en regelhoogte (mm)
+    const mm = pt => pt * 0.3528;
+
+    pdf.setProperties({
+      title: pdfSafe(currentDoc.title + (currentDoc.subtitle ? ' - ' + currentDoc.subtitle : '')),
+      creator: 'XML converter VRHM ' + APP_VERSION
+    });
+
+    // ---- Koptekst: titel, subtitel en bestandsinfo, links uitgelijnd
+    let y = M;
+    let ty = y + mm(15);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(15);
+    pdf.setTextColor(...NAVY);
+    pdf.splitTextToSize(pdfSafe(currentDoc.title), CONTENT_W).forEach(line => {
+      pdf.text(line, M, ty);
+      ty += 6.5;
+    });
+    if (currentDoc.subtitle){
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(11);
+      pdf.setTextColor(...INK);
+      pdf.splitTextToSize(pdfSafe(currentDoc.subtitle), CONTENT_W).forEach(line => {
+        pdf.text(line, M, ty);
+        ty += 5;
+      });
+    }
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8);
+    pdf.setTextColor(...MUTED);
+    pdf.splitTextToSize(pdfSafe(currentDoc.meta), CONTENT_W).forEach(line => {
+      pdf.text(line, M, ty);
+      ty += 3.8;
+    });
+
+    y = ty + 1;
+    pdf.setDrawColor(...NAVY);
+    pdf.setLineWidth(0.8);
+    pdf.line(M, y, PAGE_W - M, y);
+    y += 7;
+
+    // ---- Inhoud: koppen en "label: waarde"-regels, alles onder elkaar
+    let atTop = true;                           // bovenaan een pagina: geen scheidingslijn boven een kop
+    function newPage(){
+      pdf.addPage();
+      y = M;
+      atTop = true;
+    }
+
+    currentDoc.items.forEach(item => {
+      if (item.type === 'heading'){
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(10.5);
+        const lines = pdf.splitTextToSize(pdfSafe(item.text), CONTENT_W);
+        const textH = lines.length * 5;
+        let lead = atTop ? 0 : 8;               // ruimte + scheidingslijn boven de kop
+        // Een kop blijft altijd bij de eerstvolgende regel: past dat niet, dan naar de volgende pagina.
+        if (y + lead + textH + 2 + LH + 2 > BOTTOM){
+          newPage();
+          lead = 0;
+        }
+        if (lead){
+          pdf.setDrawColor(...RULE);
+          pdf.setLineWidth(0.2);
+          pdf.line(M, y + 3, PAGE_W - M, y + 3);
+          y += lead;
+        }
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(10.5);
+        pdf.setTextColor(...NAVY);
+        lines.forEach(line => {
+          pdf.text(line, M, y + mm(10.5));
+          y += 5;
+        });
+        y += 2;
+        atTop = false;
+      } else {
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(FS);
+        const labelLines = pdf.splitTextToSize(pdfSafe(item.label), LABEL_W);
+        const valueLines = pdf.splitTextToSize(pdfSafe(item.value) || '-', VALUE_W);
+        const n = Math.max(labelLines.length, valueLines.length);
+        const rowH = n * LH + 2;
+        // Een regel springt als geheel naar de volgende pagina; alleen een regel die langer is
+        // dan een hele pagina wordt regel voor regel doorgezet.
+        if (rowH <= BOTTOM - M && y + rowH > BOTTOM){
+          newPage();
+        }
+        y += 1;
+        for (let i = 0; i < n; i++){
+          if (y + LH > BOTTOM){
+            newPage();
+          }
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(FS);
+          if (i < labelLines.length){
+            pdf.setTextColor(...MUTED);
+            pdf.text(labelLines[i], M, y + mm(FS));
+          }
+          if (i < valueLines.length){
+            pdf.setTextColor(...INK);
+            pdf.text(valueLines[i], VALUE_X, y + mm(FS));
+          }
+          y += LH;
+        }
+        y += 1;
+        atTop = false;
+      }
+    });
+
+    // ---- Voettekst op iedere pagina, met paginanummer
+    const footerText = 'XML converter VRHM (' + APP_VERSION + ') \u00B7 ontwikkeld door Arjen van den Brink ' +
+      '(arjen.vanden.brink@vrhm.nl). Voor vragen of problemen kunt u contact opnemen via bovenstaand e-mailadres.';
+    const total = pdf.getNumberOfPages();
+    for (let p = 1; p <= total; p++){
+      pdf.setPage(p);
+      pdf.setDrawColor(...RULE);
+      pdf.setLineWidth(0.2);
+      pdf.line(M, BOTTOM + 3, PAGE_W - M, BOTTOM + 3);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(...MUTED);
+      pdf.text(pdf.splitTextToSize(pdfSafe(footerText), CONTENT_W - 28), M, BOTTOM + 7);
+      pdf.text('Pagina ' + p + ' van ' + total, PAGE_W - M, BOTTOM + 7, { align: 'right' });
+    }
+
+    return pdf;
+  }
+
+  downloadBtn.addEventListener('click', () => {
+    if (!currentDoc) return;
+    if (!window.jspdf){
+      showPdfError('De PDF-bibliotheek kon niet worden geladen. Controleer de internetverbinding (of laat cdnjs.cloudflare.com toe) en herlaad deze pagina.');
+      return;
+    }
+    clearError();
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = 'PDF wordt gemaakt…';
+    // Korte pauze, zodat de knoptekst zichtbaar wordt voordat het opbouwen start.
+    setTimeout(() => {
+      try {
+        buildPdf().save(PDF_FILENAME);
+      } catch (err){
+        console.error(err);
+        showPdfError('Er ging iets mis bij het maken van de PDF. Probeer het opnieuw.');
+      }
+      downloadBtn.disabled = false;
+      downloadBtn.textContent = 'Download als PDF';
+    }, 30);
+  });
+</script>
+</body>
+</html>
